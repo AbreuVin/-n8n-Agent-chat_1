@@ -1,0 +1,1301 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.gitignore
+docker-compose.yml
+Dockerfile
+EXTERNAL_MODE_GUIDE.md
+INSTALAR_DOCKER.md
+My workflow.json
+PYTHON_PANDAS_GUIDE.md
+README.md
+SETUP_JUPYTER.md
+SETUP_N8N_DOCKER.md
+workflows/monitoramento_pci.py
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="Dockerfile">
+# 1. Versão travada no Alpine (Leve e Estável)
+FROM n8nio/n8n:latest
+
+USER root
+
+# 2. Instalação de pacotes (Python, Pandas, Chromium)
+# Adicionamos repositórios para garantir compatibilidade
+RUN echo "http://dl-cdn.alpinelinux.org/alpine/v3.18/main" >> /etc/apk/repositories && \
+    echo "http://dl-cdn.alpinelinux.org/alpine/v3.18/community" >> /etc/apk/repositories && \
+    apk update && apk add --no-cache \
+    python3 \
+    py3-pip \
+    py3-pandas \
+    chromium \
+    chromium-chromedriver
+
+# 3. Selenium
+RUN pip3 install --no-cache-dir selenium --break-system-packages
+
+# 4. Variáveis de Ambiente
+ENV CHROME_BIN=/usr/bin/chromium-browser \
+    CHROME_PATH=/usr/lib/chromium/
+
+# --- A CORREÇÃO CRÍTICA ESTÁ AQUI ---
+# Passa a posse de toda a pasta home para o usuário 'node'
+RUN chown -R node:node /home/node
+
+USER node
+</file>
+
+<file path="EXTERNAL_MODE_GUIDE.md">
+# External Mode para Python em N8N
+
+## O que é External Mode?
+
+**External Mode** significa que N8N executa Python em um **processo externo** em vez de no processo principal. Isso é:
+- ✅ Mais estável para produção
+- ✅ Melhor isolamento de recursos
+- ✅ Suporta timeouts customizáveis
+
+## Sua Configuração Atual
+
+O Python já está instalado no Docker e pronto para usar:
+
+```dockerfile
+FROM python:3.11-alpine
+RUN pip install pandas numpy requests scipy
+```
+
+## Como Usar Python em Workflows
+
+### 1. Abra um Workflow
+- Acesse http://localhost:5678
+- Crie um novo workflow ou abra um existente
+
+### 2. Adicione um Node "Execute Python"
+- Clique no ➕ para adicionar um nó
+- Procure por **"Execute Python"** ou **"Python"**
+- Clique para adicionar
+
+### 3. Escreva Seu Código
+
+```python
+import pandas as pd
+
+# Receber dados do node anterior
+data = $input.all()
+
+# Processar com pandas
+df = pd.DataFrame(data)
+result = df.sum().to_dict()
+
+return [result]
+```
+
+## Configurações Avançadas
+
+Se quiser customizar o comportamento do Python, edite o `docker-compose.yml`:
+
+```yaml
+environment:
+  - N8N_PYTHON_BINARY_PATH=/usr/local/bin/python
+  # Adicione outras variáveis conforme necessário
+```
+
+## Instalar Pacotes Adicionais
+
+Se precisar de mais pacotes Python, edite o `Dockerfile`:
+
+```dockerfile
+RUN pip install --no-cache-dir pandas numpy requests scipy \
+    matplotlib seaborn scikit-learn
+```
+
+Depois reconstrua:
+```powershell
+docker compose down
+docker compose build --no-cache
+docker compose up -d
+```
+
+## Troubleshooting
+
+### Erro: "Module not found"
+- Verifique se o pacote está instalado no Dockerfile
+- Reconstrua a imagem: `docker compose build --no-cache`
+
+### Erro: "Python timeout"
+- Aumente o timeout em docker-compose.yml
+- Otimize seu código Python (evite loops infinitos)
+
+## Recursos
+
+- **N8N Python Node Docs**: https://docs.n8n.io/nodes/n8n-nodes-base.python/
+- **Task Runners (Enterprise)**: https://docs.n8n.io/hosting/configuration/task-runners/
+- **Pandas Documentation**: https://pandas.pydata.org/docs/
+</file>
+
+<file path="INSTALAR_DOCKER.md">
+# 🐳 Instalação Docker Desktop - Windows
+
+## ⚠️ IMPORTANTE - Pré-requisitos
+
+Seu Windows deve atender a estes requisitos:
+
+### **Windows 11 Pro/Enterprise/Education**
+- **WSL 2** (Windows Subsystem for Linux 2)
+- **Virtualização habilitada** no BIOS
+
+### **Windows 10 Pro/Enterprise**
+- **Build 19041 ou superior**
+- **WSL 2** instalado
+- **Virtualização habilitada** no BIOS
+
+---
+
+## 📥 Passo 1: Baixar Docker Desktop
+
+1. Acesse: https://www.docker.com/products/docker-desktop
+2. Clique em **"Download for Windows"**
+3. Salve o arquivo `Docker Desktop Installer.exe`
+
+---
+
+## 🔧 Passo 2: Instalar WSL 2 (se necessário)
+
+Abra **PowerShell como Administrador** e execute:
+
+```powershell
+# Ativar WSL 2
+wsl --install
+
+# Se já tem WSL instalado, atualize:
+wsl --update
+```
+
+**Isso pode levar 5-10 minutos e pode pedir reinicialização.**
+
+---
+
+## 💾 Passo 3: Instalar Docker Desktop
+
+1. **Execute o instalador** `Docker Desktop Installer.exe`
+2. Quando perguntado, **deixe marcado**:
+   - ✅ "Install required Windows components for WSL 2"
+   - ✅ "Add Docker Compose"
+3. **Clique em Install**
+4. **Digite sua senha de Admin** quando pedido
+5. **Aguarde a instalação** (~5-10 minutos)
+6. **Clique em Close** quando terminar
+
+---
+
+## ✅ Passo 4: Reiniciar e Verificar
+
+```powershell
+# 1. Reinicie o computador (importante!)
+Restart-Computer
+
+# 2. Abra um novo PowerShell (não como admin)
+# 3. Execute:
+docker --version
+docker ps
+```
+
+Se vir algo como:
+```
+Docker version 27.0.3, build ...
+```
+
+✅ **Docker está instalado corretamente!**
+
+---
+
+## 🚀 Passo 5: Iniciar o N8N
+
+Depois de confirmar Docker:
+
+```powershell
+cd "C:\Users\Vinícius Abreu\OneDrive\Documentos\n8n Projects\-n8n-Agent-chat_1"
+docker compose up -d
+```
+
+---
+
+## ⚡ Troubleshooting
+
+### ❌ "WSL 2 installation is incomplete"
+```powershell
+# Reinstale WSL 2:
+wsl --unregister Docker-Desktop
+wsl --install -d Ubuntu
+```
+
+### ❌ "Virtualização desabilitada"
+Você precisa ativar no BIOS:
+1. **Reinicie o PC** → Pressione `Del`, `F2`, `F10` ou `F12` (varia por fabricante)
+2. Procure por: "Virtualization", "VT-x", "AMD-V" ou "SVM"
+3. **Ative** e salve as mudanças
+
+### ❌ "Docker Desktop não inicia"
+```powershell
+# Resete Docker:
+& "C:\Program Files\Docker\Docker\Docker.exe" --reset
+```
+
+---
+
+## 📊 Verificar Sistema
+
+Se tiver dúvidas, execute:
+
+```powershell
+# Verificar WSL:
+wsl --version
+
+# Verificar virtualização (PowerShell Admin):
+Get-WindowsOptionalFeature -Online | Where-Object {$_.FeatureName -like "*Hyper*"} | Select FeatureName, State
+```
+
+Ambos devem retornar **"Enabled"** ou versão ativa.
+
+---
+
+**Depois de instalar e reiniciar, me avise que continuamos!** 🚀
+</file>
+
+<file path="PYTHON_PANDAS_GUIDE.md">
+# Python & Pandas Support in N8N 🐍📊
+
+## Status: Ready! ✅
+
+Your N8N instance now has access to Python execution nodes. Here's how to use them:
+
+---
+
+## Using Python in N8N Workflows
+
+### Method 1: Python Node (Recommended for Pandas)
+
+1. **Add a node** in your workflow
+2. Search for: **"Execute Python"** or **"Python"**
+3. Click on it to add it to your workflow
+
+### Method 2: Code Node with Python
+
+1. **Add a Node** → **Code**
+2. Select **Python** from the language dropdown
+3. Write your Python code
+
+---
+
+## Example: Using Pandas
+
+### Sample Python Node Code:
+
+```python
+import pandas as pd
+import json
+
+# Assume you receive data from previous node
+input_data = $input.all()
+
+# Convert to DataFrame
+df = pd.DataFrame(input_data)
+
+# Perform operations
+df['new_column'] = df['value'] * 2
+df_filtered = df[df['new_column'] > 10]
+
+# Return as JSON
+return df_filtered.to_dict('records')
+```
+
+---
+
+## Available Python Libraries
+
+N8N has these pre-installed:
+- ✅ **pandas** - Data manipulation
+- ✅ **numpy** - Numerical computing  
+- ✅ **requests** - HTTP library
+- ✅ **json** - JSON handling
+- ✅ **datetime** - Date/time operations
+- ✅ **re** - Regular expressions
+- ✅ **math** - Math operations
+- ✅ **collections** - Data structures
+
+---
+
+## Installing Additional Python Packages
+
+For N8N to use additional packages, you have two options:
+
+### Option A: Extend Docker Image (Recommended)
+Update the Dockerfile in your project with:
+
+```dockerfile
+FROM n8nio/n8n:latest
+
+USER root
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    python3-dev \
+    pip && \
+    pip install pandas numpy requests scipy scikit-learn matplotlib && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+USER node
+```
+
+Then rebuild:
+```powershell
+docker compose down
+docker compose build --no-cache
+docker compose up -d
+```
+
+### Option B: Use N8N Community Nodes
+Some pre-built nodes have Python support and don't require manual package installation.
+
+---
+
+## Using Python Outputs
+
+### Return Data Formats:
+
+```python
+# As array of objects (most common)
+return [
+    {"name": "Alice", "value": 100},
+    {"name": "Bob", "value": 200}
+]
+
+# As single object
+return {"status": "success", "result": 42}
+
+# Convert from DataFrame
+return df.to_dict('records')
+```
+
+---
+
+## Accessing Previous Node Data
+
+```python
+# Get all data from previous node
+data = $input.all()
+
+# Get specific item
+first_item = $input.first()
+
+# Get from specific node
+other_data = $input.fromNodeName("Node Name")
+```
+
+---
+
+## Example Workflows
+
+### Example 1: CSV to JSON with Pandas
+
+```python
+import pandas as pd
+
+# Parse CSV from previous node
+csv_data = $input.all()
+
+df = pd.DataFrame(csv_data)
+
+# Clean data
+df = df.dropna()
+df['date'] = pd.to_datetime(df['date'])
+
+# Summary statistics
+summary = {
+    "total_rows": len(df),
+    "columns": df.columns.tolist(),
+    "data": df.to_dict('records')
+}
+
+return summary
+```
+
+### Example 2: Data Aggregation
+
+```python
+import pandas as pd
+
+data = $input.all()
+df = pd.DataFrame(data)
+
+# Group and aggregate
+grouped = df.groupby('category')['value'].sum().to_dict()
+
+return [
+    {"category": cat, "total": val}
+    for cat, val in grouped.items()
+]
+```
+
+---
+
+## Troubleshooting
+
+### Module not found error
+
+**Error**: `ModuleNotFoundError: No module named 'pandas'`
+
+**Solution**: 
+- For standard N8N: Some packages may need system-level dependencies
+- Check if package name is correct (`pandas`, not `pd`)
+- Use fully qualified imports: `import pandas as pd`
+
+### Python node not available
+
+**Solution**:
+- Click "+" to add node
+- Search "Python" instead of scrolling
+- If still not found, restart N8N:
+  ```powershell
+  docker compose restart n8n
+  ```
+
+### Error in Python code
+
+- Check syntax carefully (Python is sensitive to indentation)
+- Test code locally first
+- Review the Error tab in N8N for detailed error messages
+
+---
+
+## Resources
+
+- **N8N Python Nodes**: https://docs.n8n.io/nodes/n8n-nodes-base.executeCommand/
+- **Pandas Documentation**: https://pandas.pydata.org/docs/
+- **N8N Community**: https://community.n8n.io/
+
+---
+
+**Ready to create workflows with Python! 🚀**
+</file>
+
+<file path="README.md">
+# N8N Setup Complete! 🎉
+
+## ✅ Status: Running Successfully
+
+Your N8N instance is now fully configured with Python and pandas support!
+
+---
+
+## Quick Start
+
+### Access N8N
+
+**URL**: http://localhost:5678
+
+**Credentials**:
+- Username: `admin`
+- Password: `password`
+
+### Create Your First Workflow
+
+1. Go to http://localhost:5678
+2. Click **"Create Workflow"**
+3. Add a Python node: Click **"+"** → Search **"Python"**
+4. Write your code and test!
+
+---
+
+## What's Installed
+
+✅ **N8N** - Complete workflow automation  
+✅ **Python 3** - Built into N8N nodes  
+✅ **pandas** - Data manipulation  
+✅ **numpy** - Numerical computing  
+✅ **requests** - HTTP requests  
+
+---
+
+## Docker Commands
+
+```powershell
+# Check status
+docker compose ps
+
+# View live logs
+docker compose logs -f n8n
+
+# Restart
+docker compose restart n8n
+
+# Stop
+docker compose stop
+
+# Start again
+docker compose up -d
+```
+
+---
+
+## File Structure
+
+```
+-n8n-Agent-chat_1/
+├── docker-compose.yml          # Docker configuration
+├── workflows/                  # Your workflows folder
+├── My workflow.json            # Your existing workflow
+├── PYTHON_PANDAS_GUIDE.md      # Python guide (new)
+├── SETUP_N8N_DOCKER.md         # Docker setup guide
+└── Dockerfile                  # Python/Docker customization
+```
+
+---
+
+## Using Python in Workflows
+
+### Simple Example:
+
+```python
+# Receive data from previous node
+input_data = $input.all()
+
+# Process with pandas
+import pandas as pd
+df = pd.DataFrame(input_data)
+result = df.sum().to_dict()
+
+return [result]
+```
+
+### With pandas transformations:
+
+```python
+import pandas as pd
+import numpy as np
+
+df = pd.DataFrame($input.all())
+
+# Clean and transform
+df['value'] = df['value'].astype(float)
+df = df[df['value'] > 0]
+df['ratio'] = df['value'] / df['value'].sum()
+
+return df.to_dict('records')
+```
+
+---
+
+## Next Steps
+
+1. **Import Your Workflow**
+   - Drag and drop `My workflow.json` into N8N
+   - Or use: Menu → Import → Upload file
+
+2. **Configure Credentials**
+   - Add any API keys needed for your nodes
+   - N8N will prompt for missing credentials
+
+3. **Test & Deploy**
+   - Test individual nodes with sample data
+   - Save and activate your workflow
+
+4. **Install Additional Python Packages** (Optional)
+   - See `PYTHON_PANDAS_GUIDE.md` for detailed instructions
+   - Update the Dockerfile with additional `pip install` commands
+   - Rebuild the Docker image
+
+---
+
+## Troubleshooting
+
+### Issue: Python node not found
+**Solution**: Refresh N8N (F5) or restart:
+```powershell
+docker compose restart n8n
+```
+
+### Issue: pandas import error
+**Solution**: It's pre-installed. Try full import:
+```python
+import pandas as pd
+```
+
+### Issue: Port 5678 already in use
+**Solution**: Change port in docker-compose.yml:
+```yaml
+ports:
+  - "5679:5678"  # Access at http://localhost:5679
+```
+
+### Issue: Lost data after restart
+**Solution**: Your data is persisted in the `n8n_data` volume. It will restore automatically.
+
+---
+
+## Configuration Files
+
+### docker-compose.yml
+- Contains N8N service definition
+- Defines ports, environment variables, volumes
+- Edit here to customize N8N behavior
+
+### Dockerfile (Optional)
+- Used to build custom N8N image with additional packages
+- Only needed if you want extra Python libraries
+- Rebuild with: `docker compose build --no-cache`
+
+---
+
+## Useful Links
+
+- **N8N Docs**: https://docs.n8n.io/
+- **Python Nodes**: https://docs.n8n.io/nodes/n8n-nodes-base.python/
+- **pandas Guide**: https://pandas.pydata.org/docs/
+- **Docker Docs**: https://docs.docker.com/
+
+---
+
+## Support
+
+For issues:
+1. Check logs: `docker compose logs -f n8n`
+2. Read PYTHON_PANDAS_GUIDE.md for Python-specific help
+3. Visit: https://community.n8n.io/
+
+---
+
+**Everything is ready! Start building awesome workflows! 🚀**
+
+**Created**: 2026-01-18  
+**N8N Status**: ✅ Running  
+**Python Support**: ✅ Enabled  
+**Pandas**: ✅ Available
+</file>
+
+<file path="SETUP_N8N_DOCKER.md">
+# Setup N8N com Docker - Guia Completo ✅
+
+## Pré-requisitos
+
+### 1. **Docker Desktop** (Obrigatório)
+- Baixe em: https://www.docker.com/products/docker-desktop
+- Instale e reinicie o Windows
+- Verifique a instalação:
+  ```powershell
+  docker --version
+  docker compose version
+  ```
+
+### 2. **Verificar se Docker está rodando**
+```powershell
+docker ps
+```
+
+---
+
+## Passos para Iniciar o N8N
+
+### 1. **Abra o PowerShell**
+Navegue até o diretório do projeto:
+```powershell
+cd "C:\Users\Vinícius Abreu\OneDrive\Documentos\n8n Projects\-n8n-Agent-chat_1"
+```
+
+### 2. **Inicie os containers**
+```powershell
+docker compose up -d
+```
+
+**Opções úteis:**
+- `-d` = rodar em background (detached mode)
+- `docker compose up` = rodar no foreground (ver logs em tempo real)
+
+### 3. **Aguarde a inicialização** (30-60 segundos)
+Verifique se está rodando:
+```powershell
+docker compose ps
+```
+
+---
+
+## Acessar o N8N
+
+### Via Navegador:
+**URL**: http://localhost:5678
+
+**Credenciais padrão:**
+- **Usuário**: admin
+- **Senha**: password
+
+⚠️ **Importante**: Altere a senha na primeira vez após login!
+
+---
+
+## Comandos Úteis
+
+### Ver logs em tempo real
+```powershell
+docker compose logs -f n8n
+```
+
+### Parar o N8N
+```powershell
+docker compose stop
+```
+
+### Reiniciar o N8N
+```powershell
+docker compose restart
+```
+
+### Remover containers (cuidado!)
+```powershell
+docker compose down
+```
+
+### Ver status dos containers
+```powershell
+docker compose ps
+```
+
+---
+
+## Estrutura de Dados
+
+- **Banco de dados**: SQLite (armazenado em `n8n_data`)
+- **Workflows**: Salvos em `./workflows` e `/home/node/.n8n/workflows`
+- **Persistência**: Os dados serão mantidos mesmo se parar o container
+
+---
+
+## Troubleshooting
+
+### ❌ Porta 5678 já está em uso
+```powershell
+# Para encontrar o processo:
+netstat -ano | findstr :5678
+
+# Ou mude a porta no docker-compose.yml:
+# Altere "5678:5678" para "5679:5678"
+```
+
+### ❌ Docker não inicia
+- Verifique se Docker Desktop está rodando
+- Reinicie o Docker Desktop
+- Verifique recursos de sistema (RAM/CPU)
+
+### ❌ Perda de conexão com container
+```powershell
+docker compose restart n8n
+```
+
+### ❌ Quer resetar tudo (limpar dados)
+```powershell
+docker compose down -v
+docker compose up -d
+```
+
+---
+
+## Próximos Passos
+
+1. ✅ Acesse http://localhost:5678
+2. ✅ Altere a senha padrão
+3. ✅ Importe seu workflow (`My workflow.json`)
+4. ✅ Configure suas credenciais/integrações
+
+---
+
+**Status**: Pronto para usar! 🚀
+</file>
+
+<file path="workflows/monitoramento_pci.py">
+import time
+import json
+import hashlib
+import pandas as pd
+from datetime import datetime
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+# --- CONFIGURAÇÃO (Modo Docker) ---
+def configurar_driver():
+    options = Options()
+    # ATENÇÃO: Headless é OBRIGATÓRIO no Docker
+    options.add_argument("--headless=new") 
+    options.add_argument("--no-sandbox")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--window-size=1920,1080")
+    options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.212 Safari/537.36")
+    
+    # O Dockerfile já colocou o driver no PATH, não precisa de Service() complexo
+    driver = webdriver.Chrome(options=options)
+    return driver
+
+def gerar_hash(texto_unico):
+    return hashlib.md5(texto_unico.encode('utf-8')).hexdigest()
+
+def raspar_pci_bahia():
+    driver = configurar_driver()
+    resultados = []
+    
+    try:
+        url = "https://www.pciconcursos.com.br/concursos/nordeste/"
+        driver.get(url)
+        
+        # Espera carregar a lista
+        wait = WebDriverWait(driver, 10)
+        wait.until(EC.presence_of_element_located((By.CLASS_NAME, "ca")))
+        
+        # Pega todas as linhas de concurso
+        elementos = driver.find_elements(By.CLASS_NAME, "ca")
+        
+        data_hoje = datetime.now().strftime("%Y-%m-%d")
+        
+        for el in elementos:
+            texto = el.text
+            link_elem = el.find_element(By.TAG_NAME, "a")
+            link = link_elem.get_attribute("href")
+            
+            # FILTRO: Apenas Bahia e Pernambuco (Exemplo) ou ajuste conforme sua regra
+            # Usando " BA " com espaços para evitar falsos positivos
+            if " BA " in texto or "- BA" in texto:
+                
+                # Criação do objeto de dados
+                item = {
+                    "id_hash": gerar_hash(texto + link),
+                    "data_coleta": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "data_publicacao": data_hoje,
+                    "fonte_origem": "PCI Concursos",
+                    "tipo_evento": "Atualização",
+                    "orgao_entidade": "Diversos BA", # Pode melhorar extraindo do texto
+                    "titulo_resumido": texto.split('\n')[0][:200], # Pega a primeira linha
+                    "conteudo_ia": texto,
+                    "link_url": link,
+                    "metadata_extra": {}
+                }
+                resultados.append(item)
+                
+    except Exception as e:
+        # Em caso de erro, retorna um JSON de erro para o n8n saber
+        print(json.dumps({"erro": str(e)}))
+    finally:
+        driver.quit()
+    
+    return resultados
+
+# --- EXECUÇÃO PRINCIPAL ---
+if __name__ == "__main__":
+    dados = raspar_pci_bahia()
+    
+    # IMPORTANTE PARA O N8N:
+    # O n8n lê o que sai no "print". Então imprimimos o JSON final.
+    print(json.dumps(dados, ensure_ascii=False))
+    
+    # Opcional: Salvar CSV de backup dentro do volume do n8n
+    if dados:
+        df = pd.DataFrame(dados)
+        # Salvando na pasta /home/node/.n8n/workflows que é mapeada
+        df.to_csv("/home/node/.n8n/workflows/ultimo_resultado_pci.csv", index=False, sep=';')
+</file>
+
+<file path=".gitignore">
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+.venv
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+.jupyter/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# n8n specific
+node_modules/
+.env.local
+dist/
+</file>
+
+<file path="docker-compose.yml">
+services:
+  n8n:
+    build: .
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=America/Sao_Paulo
+      - TZ=America/Sao_Paulo
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+    env_file:
+      - .env
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/home/node/.n8n/workflows
+
+volumes:
+  n8n_data:
+</file>
+
+<file path="My workflow.json">
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -384,
+        -64
+      ],
+      "id": "cab4358d-18e1-4948-999c-4c34418c9f92",
+      "name": "When chat message received",
+      "webhookId": "a0230465-cacf-49d9-95e0-914aec53ffcd"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -176,
+        -64
+      ],
+      "id": "0900ea0b-6d58-4e76-b829-619690d6e894",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        144
+      ],
+      "id": "5de7ebaf-2ca4-4d86-a152-c099d1c38edb",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "aTOHg0Dko9WEpe9M",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -128,
+        160
+      ],
+      "id": "b93740f8-4428-43cf-8480-78c21a993eec",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "memoria do chat vinculada ao supabase",
+        "tableName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        176
+      ],
+      "id": "209c462f-ffe0-48f4-9d4c-c010e7fed97a",
+      "name": "Supabase Vector Store",
+      "credentials": {
+        "supabaseApi": {
+          "id": "VlzC763hFmFsfI6r",
+          "name": "Supabase account ok"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        192,
+        384
+      ],
+      "id": "b80f727b-8eea-454d-8795-f0fbd4afa58a",
+      "name": "Embeddings Google Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "aTOHg0Dko9WEpe9M",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 12
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -480,
+        592
+      ],
+      "id": "9d67fccc-8867-49dc-95f6-467d9aa0ee31",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# Loop over input items and add a new field called 'my_new_field' to the JSON of each one\nfor item in _items:\n  item[\"json\"][\"my_new_field\"] = 1\nreturn _items"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        592
+      ],
+      "id": "639b0d2c-7bc2-4ef2-8ff1-8192da7b7116",
+      "name": "Code in Python"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Google Gemini": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        []
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code in Python",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "5a677da8-8262-4a6b-a0a4-4217138699ac",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "02d2c77c172e0bc743ec7cdc785787a3fa7f67a579f0eeb30d0b7a988803e4e2"
+  },
+  "id": "YPKkXshGCQ9ibN6Z-vBzh",
+  "tags": []
+}
+</file>
+
+<file path="SETUP_JUPYTER.md">
+# Setup Jupyter - Concluído ✅
+
+## Status: Python e Jupyter Instalados com Sucesso!
+
+### Ambiente Virtual Criado
+- **Localização**: `C:\Users\vinok\OneDrive\Desktop\n8n Projects\1° Project\venv`
+- **Python**: 3.13.9
+- **Status**: Ativo e funcional
+
+### Pacotes Instalados
+- `jupyter` - Jupyter Notebook
+- `ipykernel` - Kernel Python para Jupyter
+- `notebook` - Interface de notebook
+- `jupyterlab` - JupyterLab
+
+### Como Usar
+
+#### 1. **Ativar o Ambiente Virtual**
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+#### 2. **Kernel do Jupyter**
+O kernel "venv" foi registrado automaticamente e está disponível.
+
+**Kernels disponíveis:**
+- `venv` - Python 3.13.9 (seu ambiente virtual)
+
+#### 3. **Abrir Jupyter Notebook**
+```powershell
+# Certifique-se de que o venv está ativado primeiro
+jupyter notebook
+```
+
+#### 4. **No VS Code**
+Quando criar um novo notebook:
+1. Abra ou crie um arquivo `.ipynb`
+2. Clique no seletor de kernel no canto superior direito
+3. Escolha "Python (venv)"
+4. Pronto! O notebook funcionará normalmente
+
+### Troubleshooting
+
+**Se o kernel não aparecer em VS Code:**
+1. Abra a Paleta de Comandos (Ctrl+Shift+P)
+2. Digite: `Python: Select Interpreter`
+3. Escolha o Python do venv: `.\venv\Scripts\python.exe`
+4. Recarregue a janela (Ctrl+Shift+P > Developer: Reload Window)
+
+**Para atualizar pip:**
+```powershell
+python -m pip install --upgrade pip
+```
+
+### Estrutura do Projeto
+```
+1° Project/
+├── venv/              # Ambiente virtual Python
+├── Untitled-1.ipynb   # Seus notebooks aqui
+└── SETUP_JUPYTER.md   # Este arquivo
+```
+
+---
+
+**Data de Setup**: 17/01/2026  
+**Versão Python**: 3.13.9  
+**Status**: ✅ Pronto para usar!
+</file>
+
+</files>
